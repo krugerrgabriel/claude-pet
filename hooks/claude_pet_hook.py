@@ -136,6 +136,11 @@ def main() -> None:
     agents = {k: v for k, v in (previous.get("agents") or {}).items() if now - float(v) < AGENT_STALE}
     main_status = previous.get("main_status") or previous.get("status") or "idle"
     attention_from = previous.get("attention_from", "")
+    # ferramenta que pediu permissão: o pedido de um subagente às vezes chega sem agent_id (como se fosse
+    # da conversa); quando essa ferramenta roda num subagente, o pedido foi respondido
+    attention_tool = previous.get("attention_tool", "")
+    if asks_you and payload.get("tool_name"):
+        attention_tool = payload["tool_name"]
     waking_until = 0.0
 
     if agent_id:
@@ -152,6 +157,9 @@ def main() -> None:
             main_status, attention_from = "attention", agent_id
         elif main_status == "attention" and attention_from == agent_id and event != "SubagentStop":
             main_status = "thinking"  # você respondeu e o subagente seguiu
+        elif (main_status == "attention" and attention_from == "main" and event in ("PostToolUse", "PostToolUseFailure")
+              and payload.get("tool_name") == attention_tool):
+            main_status = "thinking"  # era o subagente pedindo; a ferramenta já rodou
     else:
         new = EVENT_STATUS.get(event, main_status)
         if event == "Notification" and notification_type == "idle_prompt":
@@ -180,6 +188,7 @@ def main() -> None:
         "main_status": main_status,
         "agents": agents,
         "attention_from": attention_from if main_status == "attention" else "",
+        "attention_tool": attention_tool if main_status == "attention" else "",
         "waking_until": waking_until,
         # quando a conversa parou: o "já vi que terminou" fica preso a isso, não ao último evento qualquer
         "done_ts": (now if (event == "Stop" and not agent_id) or previous.get("main_status") != "done"

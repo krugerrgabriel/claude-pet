@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +46,19 @@ class HookAndStateTest(unittest.TestCase):
 
     def raw(self):
         return json.loads(next((Path(self.tmp.name) / "sessions").glob("*.json")).read_text())
+
+    def test_subagent_permission_without_agent_id_clears_when_tool_runs(self):
+        # o pedido de permissão de um subagente às vezes chega sem agent_id, como se fosse da conversa
+        self.fire("UserPromptSubmit")
+        self.fire("SubagentStart", agent_id="a1", agent_type="fork")
+        self.fire("Stop")
+        self.fire("PermissionRequest", tool_name="mcp__chrome__click")
+        self.assertEqual(self.raw()["main_status"], "attention")
+        self.fire("PreToolUse", agent_id="a1", tool_name="mcp__chrome__click")
+        self.fire("PostToolUse", agent_id="a1", tool_name="Bash")      # outra ferramenta: ainda pedindo
+        self.assertEqual(self.raw()["main_status"], "attention")
+        self.fire("PostToolUse", agent_id="a1", tool_name="mcp__chrome__click")
+        self.assertNotEqual(self.raw()["main_status"], "attention")
 
     def test_working_is_held_for_a_few_seconds(self):
         self.fire("UserPromptSubmit")
@@ -454,11 +468,64 @@ class MultiMonitorTest(unittest.TestCase):
         self.assertLess(pet.position()[0], 1920)
         self.assertEqual(pet.area, self.LEFT)
 
+    def test_flying_dragon_crosses_to_the_other_monitor(self):
+        from claude_pet import skins
+        pet = self.make(100.0, 0.0)
+        pet.skin = skins.load("dragao")
+        pet.size = pet.skin.canvas * pet.skin.pixel_scale(pet.cfg.scale)
+        xs = [pet.tick(0.05, "working", None).x for _ in range(4000)]
+        self.assertGreater(max(xs), 1920)
+
+    def test_flying_dragon_stays_inside_a_single_monitor(self):
+        from claude_pet import skins
+        pet = Pet(Config(), self.LEFT, rng=random.Random(1), skin=skins.load("dragao"))
+        xs = [pet.tick(0.05, "working", None).x for _ in range(4000)]
+        self.assertLessEqual(max(xs), self.LEFT.w - pet.size)
+        self.assertGreaterEqual(min(xs), 0)
+
     def test_outer_edge_still_bounces(self):
         pet = self.make(100.0, -1500.0)
         self._fly(pet)
         self.assertGreaterEqual(pet.position()[0], 0)
         self.assertEqual(pet.area, self.LEFT)
+
+
+class JetBrainsFocusTest(unittest.TestCase):
+    """Wayland: o wmctrl não vê a IDE; clicar chama `<ide> <raiz do projeto>`, que foca a janela aberta."""
+
+    def run_focus(self, has_idea):
+        from claude_pet import focus
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "proj"
+        (root / "sub").mkdir(parents=True)
+        if has_idea:
+            (root / ".idea").mkdir()
+        ide = Path(tmp.name) / "bin" / "rubymine"
+        ide.parent.mkdir()
+        ide.write_text("")
+        calls = []
+
+        def fake_read(path):
+            return {f"/proc/2/cmdline": f"{ide}\0".encode()}.get(str(path), b"bash\0")
+
+        orig_resolve = Path.resolve
+        with mock.patch.object(Path, "read_bytes", lambda p: fake_read(p)), \
+             mock.patch.object(Path, "resolve", lambda p, *a, **k: root / "sub" if str(p) == "/proc/1/cwd" else orig_resolve(p, *a, **k)), \
+             mock.patch.object(focus.subprocess, "Popen", lambda a, **k: calls.append(a)):
+            ok = focus._jetbrains_focus([1, 2, 3])
+        return ok, calls, ide, root
+
+    def test_calls_the_ide_with_the_project_root(self):
+        ok, calls, ide, root = self.run_focus(True)
+        self.assertTrue(ok)
+        self.assertEqual(calls, [[str(ide), str(root)]])
+
+    def test_without_idea_folder_does_nothing(self):
+        # sem .idea o lançador abriria um projeto novo em vez de focar
+        ok, calls, _ide, _root = self.run_focus(False)
+        self.assertFalse(ok)
+        self.assertEqual(calls, [])
 
 
 class WindowsPortTest(unittest.TestCase):

@@ -299,7 +299,7 @@ Veja o tipo de sessão:
 echo $XDG_SESSION_TYPE
 ```
 
-O Bit precisa de **X11**. No Wayland, o GNOME não deixa a janela se posicionar sozinha, então ele não consegue andar. Escolha "Ubuntu on Xorg" na tela de login.
+O Bit precisa de **X11**. No Wayland, o GNOME não deixa a janela se posicionar sozinha, então ele não consegue andar. Escolha "Ubuntu on Xorg" na tela de login, ou rode ele pelo XWayland: `GDK_BACKEND=x11 claude-pet` (testado no GNOME 50; o clique foca o terminal das IDEs JetBrains, mas não terminais nativos do Wayland).
 </details>
 
 <details>

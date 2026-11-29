@@ -230,6 +230,11 @@ def _dragon(img, light, *, y=0, hx=22, hy=12, body=(13, 22, 7, 4), legs="stand",
         for (x0, d0), (x1, d1) in leg_pts[legs]:
             _tube(m, [(x0, by + 2, 1.5), (x0 + d0, GROUND - 1, 1.0)])
             _tube(m, [(x1, by + 2, 1.5), (x1 + d1, GROUND - 1, 1.0)])
+    elif legs == "sit":
+        # sentado: coxa dobrada atrás e pata da frente apoiada no chão
+        _ellipse(m, bx - 3, by + 2, 2.6, 1.8)
+        _tube(m, [(bx - 3, by + 2, 1.2), (bx - 1, GROUND - 1, 0.9)])
+        _tube(m, [(bx + 4, by + 1, 1.4), (bx + 5, GROUND - 1, 0.9)])
     elif legs == "tuck":
         _tube(m, [(bx - 3, by + 2, 1.3), (bx - 5, by + 4, 0.8)])
         _tube(m, [(bx + 4, by + 2, 1.3), (bx + 2, by + 4, 0.8)])

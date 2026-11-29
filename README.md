@@ -299,7 +299,7 @@ Check your session type:
 echo $XDG_SESSION_TYPE
 ```
 
-Bit needs **X11**. On Wayland, GNOME doesn't let windows place themselves, so Bit can't walk around. Choose "Ubuntu on Xorg" on the login screen.
+Bit needs **X11**. On Wayland, GNOME doesn't let windows place themselves, so Bit can't walk around. Choose "Ubuntu on Xorg" on the login screen, or run him through XWayland: `GDK_BACKEND=x11 claude-pet` (tested on GNOME 50; clicking him focuses JetBrains IDE terminals, but not native Wayland terminals).
 </details>
 
 <details>

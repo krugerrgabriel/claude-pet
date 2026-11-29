@@ -402,6 +402,12 @@ class Pet:
 
     def _pick_fly_target(self, now: float) -> None:
         a = self.area
+        # de vez em quando escolhe um ponto no monitor encostado do lado (se houver) e atravessa pra lá
+        if self.rng.random() < 0.25:
+            side = self.rng.choice((-1, 1))
+            other = self.neighbor(a, side, a.y + a.h * 0.3)
+            if other:
+                a = other
         self.fly_target = (self.rng.uniform(a.x, a.x + a.w - self.size),
                            self.rng.uniform(a.y + a.h * 0.05, a.y + a.h * 0.6 - self.size / 2))
         self.fly_until = now + self.rng.uniform(3, 7)
@@ -429,7 +435,12 @@ class Pet:
         self.x += self.vx * dt
         self.y += self.vy * dt + math.sin(now * 3) * 12 * dt   # sobe e desce de leve
         a = self.area
-        self.x = min(max(self.x, a.x), a.x + a.w - self.size)
+        cy = self.y + self.size / 2
+        # segura dentro do monitor, a não ser que do lado tenha outro: aí atravessa (como no arremesso)
+        if self.x < a.x and not self.neighbor(a, -1, cy):
+            self.x = a.x
+        if self.x > a.x + a.w - self.size and not self.neighbor(a, 1, cy):
+            self.x = a.x + a.w - self.size
         self.y = min(max(self.y, a.y), self.floor_y)
         if abs(self.vx) > 20:
             self.direction = 1 if self.vx > 0 else -1
