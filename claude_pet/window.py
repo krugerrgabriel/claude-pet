@@ -14,6 +14,12 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
+try:
+    gi.require_version("GdkX11", "3.0")
+    from gi.repository import GdkX11  # noqa: E402
+except (ValueError, ImportError):
+    GdkX11 = None
+
 from . import bubble, skins  # noqa: E402
 from .character import Frame, Pet, Rect  # noqa: E402
 from .config import Config  # noqa: E402
@@ -52,6 +58,17 @@ class _XKeys:
         return int.from_bytes(bytes(self._buf), "little")
 
 
+def _no_frame_sync(win: Gtk.Window) -> None:
+    """Desliga a sincronia de quadros com o compositor (X11/XWayland).
+
+    Com ela, o GDK congela o relógio de quadros depois de cada pintura até o compositor avisar que
+    desenhou (_NET_WM_FRAME_DRAWN). Se o aviso se perde (tela bloqueada, por exemplo), a janela nunca
+    mais repinta: o pet continua andando (o move() não depende disso), mas preso num quadro só."""
+    gdk_win = win.get_window()
+    if GdkX11 is not None and isinstance(gdk_win, GdkX11.X11Window):
+        gdk_win.set_frame_sync_enabled(False)
+
+
 def _transparent(win: Gtk.Window) -> None:
     screen = win.get_screen()
     visual = screen.get_rgba_visual()
@@ -63,6 +80,7 @@ def _transparent(win: Gtk.Window) -> None:
     win.set_skip_pager_hint(True)
     win.set_keep_above(True)
     win.set_accept_focus(False)
+    win.connect("realize", _no_frame_sync)
 
 
 class Bubble(Gtk.Window):
